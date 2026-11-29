@@ -212,7 +212,7 @@ $("go").onclick = async () => {
       if (id === ex.vocab.eos) { done = total; break; }
     }
     const secs = (performance.now() - genStart) / 1000;
-    $("out").textContent = ex.vocab.decodeTokens(out);
+    $("out").textContent = ex.vocab.decodeTokens(out).split("<|endoftext|>")[0];
     $("ntok").textContent = String(done);
     $("tps").textContent = (done / secs).toFixed(1);
     $("tmac").textContent = ((2 * 29639680 * done) / secs / 1e9).toFixed(1);
