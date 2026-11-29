@@ -213,10 +213,8 @@ $("go").onclick = async () => {
     const text = ex.vocab.decodeTokens(out);
     const cut = text.indexOf("<|endoftext|>");
     let shown = story + text;
-    if (cut >= 0) { // the marker closes a story: keep it and start the next one, so more tokens show more prose
-      story += text.slice(0, cut).trim() + "
-
-";
+    if (cut >= 0) { // the marker closes a story: keep it and start the next, so more tokens show more prose
+      story += text.slice(0, cut).trim() + "\n\n";
       shown = story;
       out = [...promptIds];
       ex.e.hst_reset();
