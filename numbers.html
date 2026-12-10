@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>halfstep — measured numbers, and where they stop</title>
+<style>
+  :root {
+    --bg: #0f1115; --fg: #e8e9ee; --dim: #9aa0ad; --acc: #7dd3fc;
+    --card: #171a21; --line: #262b36; --warn: #fca5a5; --good: #86efac;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 32px 0 10px; }
+  p { margin: 0 0 10px; }
+  .sub { color: var(--dim); margin-bottom: 22px; }
+  .lead { font-size: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
+  .note { color: var(--dim); font-size: 13px; }
+  .rule { color: var(--dim); font-size: 13px; border-left: 2px solid var(--acc); padding-left: 10px; margin: 16px 0; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; white-space: nowrap; background: #141820; }
+  tr:last-child td { border-bottom: 0; }
+  td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+  code { color: var(--acc); }
+  pre { background: #0b0d12; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+  .no { color: var(--warn); }
+  .yes { color: var(--good); }
+  a { color: var(--acc); }
+  footer { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }
+  footer p { color: var(--dim); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Numbers</h1>
+  <p class="sub">the one-page record. Every claim carries the command or log that produced it. See
+    <a href="index.html">the model</a>, <a href="compress.html">the compressor</a>,
+    <a href="midi.html">the music</a>.</p>
+
+  <p class="lead"><strong>The claim:</strong> a 6,296,448-parameter ternary-weight byte model compresses
+    the whole held-out 100 MB of enwik8 to <strong>1.4991 bits/byte</strong> (18,738,715 bytes), or
+    <strong>1.5117</strong> with its 1.50 MiB of weights included, and the same kernel runs in this browser
+    tab with no GPU and no upload, at <strong>1.7649 bits/byte</strong> on a short input, round trip exact.</p>
+
+  <p class="rule">Scope: English prose. Not "any data" - section 2 shows the file where the model loses by 27%.</p>
+
+  <h2>What is measured</h2>
+  <div class="wrap">
+    <table>
+      <thead><tr><th>claim</th><th>number</th><th>how it was produced</th></tr></thead>
+      <tbody>
+        <tr><td>prose, whole held-out file</td><td class="n">100,000,000 B &rarr; 18,738,715 B<br>1.4991 bits/byte</td>
+          <td class="note">zoo/byte_lm_archive.py, d384/6, windowed over data/shards_enwik8_test; log logs/enwik8_100mb2.log</td></tr>
+        <tr><td>with weights, on a 1e9-byte basis</td><td class="n">1.5117 bits/byte<br>(weights 0.0126)</td>
+          <td class="note">as above, + packed weight size 1.50 MiB</td></tr>
+        <tr><td>decodable, not teacher-forced</td><td class="n">100,000 B &rarr; 19,161 B<br>1.5329 bits/byte, exact</td>
+          <td class="note">--exact --roundtrip, one cached step per byte; logs/enwik8_exact100k_fast.log</td></tr>
+        <tr><td>decode speed, one core</td><td class="n">83.5 B/s</td><td class="note">1,198 s each way, same run</td></tr>
+        <tr><td>short inputs are not penalised</td><td class="n">2,000 B &rarr; 297 B (1.1860)<br>10,000 B &rarr; 1,926 B (1.5404)</td>
+          <td class="note">--exact --roundtrip at --n 2000 and --n 10000</td></tr>
+        <tr><td>in a browser tab, offline, no per-file training</td><td class="n">519 B &rarr; 115 B<br>1.7649 bits/byte, exact</td>
+          <td class="note">this site, compress.html; gzip 317 B = 4.886 on the same input; 159 B/s</td></tr>
+        <tr><td>Training the embedding through its 4-bit grid</td><td class="n">1.3782 &rarr; 1.3816<br><b>+0.0034 nats</b></td><td class="note">+0.0034 nats at both 2,000 and 8,000 steps at matched settings: inside the noise, so the 4-bit embedding grid is free at both horizons. It halves the embedding payload, which is 49 KB of 1.75 MB at this 256-token vocabulary and ~14 MB of ~28 MB at 49,152 tokens &mdash; the regime the flag exists for. The 30,000-step arm and a 49,152-token vocabulary are unmeasured. <code>python -m trainer.train --qat acts --qat-emb4 --steps 2000</code></td></tr>
+        <tr><td>CUDA graph on the training step</td><td class="n">400.3 &rarr; 393.8 ms<br><b>1.016x</b></td><td class="note">A null: inside this box's &plusmn;5%. Capture works for the dense step and barely pays, because the step is already matmul-bound. The integer path cannot be captured at all &mdash; <code>trainer/inttorch.py:83</code> reads <code>float(smax)</code> to the host inside the capture region. Measured eager in the same process as a capture reads 3,603 ms/step, so a graph A/B needs two processes. <code>python -m bench.graph_step --device cuda --fp32</code></td></tr>
+        <tr><td>The flagship body size on a 4 GB card</td><td class="n">2,182 tok/s<br><b>2,549 MiB</b></td><td class="note">97,981,056 params (d576, 30 layers, ctx 512, ALiBi, fp32 + AdamW) fits at batch 2 and is the wall: batch 4 spills to system RAM and drops to 280 tok/s. 20 G tokens at this rate is <b>106 days</b> locally. The same body on 2xT4 measures <b>19,445 tok/s</b> (400 steps, 4,541 MiB), so 20 G tokens is <b>285.7 GPU-hours = 9.5 weeks</b> of the 30 h/week free quota (a 2xT4 session bills as one) &mdash; the quota is the limit, not the card. <code>python -m trainer.train --rung smol135 --batch 2 --steps 30</code></td></tr>
+        <tr><td>GPU energy per training step, ternary int against fp32 kernels</td><td class="n">2.745e-3 J/token<br><b>1.64-1.65x</b> less energy</td><td class="note">the full step (forward, backward, optimizer) at the <code>small</code> rung, 13,772,544 params, batch 12 seq 512: ternary on int kernels <b>28,413 tok/s at 78-83 W</b>, the same model on fp32 kernels 21,180 tok/s at 95.8-96.0 W, so 1.34-1.42x faster as well; idle 25.9 W; two runs. <code>PYTHONPATH=. python -m bench.gpu_joules --step</code></td></tr>
+        <tr><td>GPU energy per MAC, ternary int against fp32</td><td class="n">5.263e-11 J/MAC &rarr; <b>1.60-1.65x</b> below fp32</td><td class="note">ternary int path <b>67.4 W</b> at 1,281.6 G-MAC/s = 5.263e-11 J/MAC; fp32 <b>98.7 W</b> at 1,173.4 G-MAC/s = 8.413e-11; marginal over the 26 W idle 3.19e-11 vs 6.15e-11, <b>1.93x</b>; the int path is also 1.09-1.14x faster. Measured with nvidia-smi <code>-lms 200</code> power sampling (CPU RAPL is unusable here): <code>PYTHONPATH=. python -m bench.gpu_joules</code></td></tr>
+        <tr><td>the same decode as a native process, under 32 MiB</td><td class="n">100,001 B &rarr; 19,185 B<br>1.5334 bits/byte, exact</td><td class="note"><b>decode</b> peak working set <b>14,956-15,032 KiB</b> streamed at 100 kB, <b>15,840 KiB</b> at 1 MB, <b>13,960 KiB</b> buffered; encode 14,012-15,964 KiB, private 23,396-25,348 KiB at 100 kB and <b>15,912 KiB</b> at 1 MB, so memory does not grow with n; 682.6 B/s decode against 83.5 B/s in Python = 8.2x; the 1 MB slice codes 188,823 B = 1.5104; 3 rounds byte-identical; corpus streamed from disk. Build and verbs: native/README.md</td></tr>
+        <tr><td>input outside the training distribution</td><td class="n">4,000 B of <code>midi_a.mid</code><br>4,311 B &rarr; <b>1,858 B</b>, 3.6793 bits/byte</td>
+          <td class="note">with the byte LM alone the same input costs 8.5862 bits/byte, so <code>--fallback</code> codes both models and keeps the smaller behind one flag byte; prose keeps the LM and pays exactly that byte; both round trip exact</td></tr>
+        <tr><td>weights on disk</td><td class="n">6,296,448 ternary params<br>4.245 bits/param &asymp; 3.3 MB</td>
+          <td class="note">packed 2-bit codes + one fp32 scale per row</td></tr>
+        <tr><td>ternary against fp16, matched params and tokens</td><td class="n">+0.0170 nats at 5.3M<br>+0.0096 nats at 29.6M</td>
+          <td class="note">same shards, steps and seed; 0.990 vs 0.920 tool EM</td></tr>
+        <tr><td>tool calls on a 5.3M model</td><td class="n">EXPR evaluates to gold 80/80<br>tool EM 0.990 vs plain 0.010</td>
+          <td class="note">bench/symbolic_math.py harness, grammar-enforced</td></tr>
+        <tr><td>reruns are deterministic</td><td class="n">byte-identical loss lines</td><td class="note">two 200-step tiny runs, cmp</td></tr>
+        <tr><td>kernel rewrites are free and proven</td><td class="n">STE 1.065x at +0.0000 nats<br>attention max diff 1.863e-09</td>
+          <td class="note">identical loss lines; 21 (ctx, head_dim) shapes; z3 unsat for the reorder and the int32 overflow</td></tr>
+        <tr><td>rope positions and grouped KV heads</td><td class="n">max diff 3.63e-03 at 8 positions<br>16.2x closer to the rope reference</td>
+          <td class="note">random d=64/2L/4-head/n_kv=2 model; the fp32 floor, not bit-exact; skipping the rotation reads 4.26e-2, wrong KV group 8.28e-1; argmax equal everywhere</td></tr>
+        <tr><td>SmolLM2-135M loads into <code>TinyLM</code> and matches <code>transformers</code></td><td>max abs logit difference <b>4.768e-05</b> over 256 positions, argmax equal; torch's RMSNorm eps (1.19e-7) instead of the base's 1e-5 reads 1.279e-02, skipping the rope row interleave reads 1.282e+01</td><td><code>PYTHONPATH=. python -m pytest tests/test_llama_parity.py -q -s</code></td></tr>
+        <tr><td>the fused swiglu MLP in the kernel is the torch step</td><td>max abs logit difference <b>6.235e-03</b> vs torch (fp32 floor on that shape 5.25e-03, not a bit-exact claim); the gate-only mutant the fix removes reads <b>2.132e-01</b> = <b>34.2x</b>, argmax equal at all 8 positions</td><td><code>PYTHONPATH=. python -m pytest tests/test_wasm_swiglu_parity.py -q -s</code></td></tr>
+        <tr><td>ternary weights, 4,000 steps after ternarisation</td><td>held-out <b>1.0180 nats</b> vs fp16 source 0.9798 (<b>+0.0382</b>), from 1.0315 at 2,000 steps: crossed the 1.03 keep line, still descending at the cut</td><td><code>PYTHONPATH=. python -m tools.jobs run qat-decide4k --steps 4000 --seeds 1 --yes</code></td></tr>
+        <tr><td>the 2,000-step miss is the grid, not the schedule</td><td>fp control from the same 30,000-step source, same 0.7e-3 schedule, same 2,000 steps, <code>--qat none</code> -> <b>0.9755 nats</b> (better than the source by 0.0043), so the matched grid price is <b>+0.0560</b> (1.0315 - 0.9755); the 4,000-step 1.0180 has no fp control yet</td><td><code>PYTHONPATH=. python -m tools.jobs run fp-decide2k --steps 2000 --seeds 1 --yes</code></td></tr>
+        <tr><td>the grid&#39;s price at 4,000 steps, matched</td><td>fp control <b>0.9674</b> vs ternary 1.0180 = <b>+0.0506</b> nats (was +0.0560 at 2,000); it shrinks 0.0054 per doubling while the fp control gains 0.0081, so most of the 4k arm&#39;s gain was the longer cosine</td><td><code>PYTHONPATH=. python -m tools.jobs run fp-decide4k --steps 4000 --seeds 1 --yes</code></td></tr>
+<tr><td>the ternary rule has a cheaper exact form</td><td class="n">(r&gt;=t)-(r&lt;=-t)<br>19 instructions vs 71</td>
+          <td class="note">z3-proved for all reals, 400,009-point float32 grid, unicorn retired-instruction count</td></tr>
+        <tr><td>CAT-Q moved to SmolLM2-135M</td><td><b>does not transfer</b>: fp 3.1733 &rarr; ternary init 16.0862 &rarr; best post-training <b>5.3185 nats</b> (+2.15 from fp; our 14M model was +0.19); layer-wise reconstruction a complete null (final = init to 4 digits)</td><td><code>kaggle/catq_smol/catq_smol_layer.py</code> on 2xT4</td></tr>
+        <tr><td>QAT warm-start on SmolLM2-135M</td><td>quantiser in the graph beats CAT-Q: fp <b>3.3298</b> &rarr; qat <b>3.9796</b> = <b>+0.6498 nats</b> over 3,000 steps (best-val +1.0655); the from-birth price at 29.6M is +0.0096 (~68x)</td><td><code>kaggle/catq_sft/sft_smol.py</code> on 2xT4</td></tr>
+<tr><td>the MIDI model</td><td class="n">1,890,560 params, 0.45 MiB<br>1.3696 bits/token</td>
+          <td class="note">vs order-3 Markov 2.905; two pieces below</td></tr>
+        <tr><td>new pieces, sampled in the tab</td><td class="n">480 tokens in 0.5 s (921 tok/s)<br>1,200 in 0.6 s (2,058 tok/s)</td>
+          <td class="note">midi.html's third card; 0.53 MiB table fetched, nothing uploaded; Python CPU path reads 60.4 tok/s</td></tr>
+        <tr><td>what this 4 GB card can train</td><td class="n">13.8M at batch 12 18,723 tok/s<br>55M at batch 6 <b>4,120</b> tok/s (3,269 MiB)<br>55M at batch 8 spills; 135M does not fit</td><td class="note">--rung small --layers 24 --ffn 2048 --batch 6 --ctx 512 --seq 512 --pos-enc alibi; logs/m55_b6.log; step time linear in params at fixed batch</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <h2>Scope</h2>
+  <div class="wrap">
+  <p>The work is measuring how ternary weights behave, and turning each measurement into a change in the
+    code. Rows are enwik8 English prose with ternary weights unless they say otherwise; off that
+    distribution it degrades, and 4,000 B of markdown table rows from this page code at 3.69 bits/byte
+    against 1.71-1.76 for prose. The nulls, the failed arms and the unrun targets are in
+    <code>docs/MEASURED.md</code>, recorded as nulls rather than dropped.</p>
+  </div>
+
+  <h2>Check it yourself</h2>
+  <pre>python -m tools.check                     # 11 gates, 858 tests, ~5.5 min
+python -u -m zoo.byte_lm_archive --model _tmp/enwik8_d384_30k.pt --d 384 --layers 6 \
+    --data data/shards_enwik8_test --n 2000 --device cpu --exact --roundtrip --out _tmp/check.bin
+node _tmp/midi_parse_test.mjs             # both MIDI pieces: note counts, tick spans, pitch range
+node _tmp/check_midi_gen.mjs              # the generator card: sample, write, parse back, play</pre>
+  <p class="note">The long number (100 MB) takes 6.9 h on one core. The 100 kB one takes 40 min. The 2 kB one
+    takes 20 s. Nothing here is uploaded anywhere.</p>
+</main>
+<footer>
+  <p>halfstep. Ternary weights, one scale per row, an arithmetic coder, no GPU. The model card is on
+    <a href="index.html">the model page</a>; the dated protocols are in docs/MEASURED.md; this page's source
+    of truth is docs/NUMBERS.md.</p>
+</footer>
+</body>
+</html>
